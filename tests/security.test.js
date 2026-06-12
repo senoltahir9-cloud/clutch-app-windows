@@ -123,3 +123,21 @@ test("video analysis export preserves preview geometry across multiple freezes",
     assert.match(html, /const revealProgress = clamp01/);
   }
 });
+
+test("desktop video analysis converts unsupported codecs with bundled ffmpeg", () => {
+  const main = read("main.js");
+  const preload = read("preload.js");
+  const sourceHtml = read("clutch-web/index.html");
+  const pkg = JSON.parse(read("package.json"));
+
+  assert.match(main, /ipcMain\.handle\("prepare-video-file"/);
+  assert.match(main, /libx264/);
+  assert.match(main, /yuv420p/);
+  assert.match(preload, /webUtils\.getPathForFile\(file\)/);
+  assert.match(preload, /prepareVideoFile/);
+  assert.match(sourceHtml, /window\.clutchDesktop\?\.prepareVideoFile/);
+  assert.match(sourceHtml, /Video uyumlu formata dönüştürülüyor/);
+  assert.ok(
+    pkg.build.asarUnpack.includes("node_modules/ffmpeg-static/**/*"),
+  );
+});

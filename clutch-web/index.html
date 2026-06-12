@@ -4126,6 +4126,8 @@
                 let proAnimationScale = 1;
                 let activePlaybackFreezeElapsed = 0;
                 let proPlaybackRenderFrame = null;
+                let proVideoObjectUrl = null;
+                let proVideoLoadToken = 0;
 
                 function getFreezeExtraDuration() {
                     return (proFreezes || []).reduce((sum, f) => sum + (Number(f.duration) || 0), 0);
@@ -4758,13 +4760,23 @@
                     window.addEventListener('resize', syncProCanvasSize);
                 }
 
-                function loadProVideo(event) {
+                async function loadProVideo(event) {
                     const file = event.target.files[0];
                     if (!file) return;
 
+                    const loadToken = ++proVideoLoadToken;
                     proSourceFileName = (file.name || 'Clutch_VideoAnaliz_Edit').replace(/\.[^.]+$/, '');
-                    const videoUrl = URL.createObjectURL(file);
-                    proVideo.src = videoUrl;
+                    if (proVideoObjectUrl) {
+                        URL.revokeObjectURL(proVideoObjectUrl);
+                        proVideoObjectUrl = null;
+                    }
+                    proVideoObjectUrl = URL.createObjectURL(file);
+                    const placeholder = document.getElementById('proPlaceholder');
+                    if (placeholder) {
+                        placeholder.style.display = 'block';
+                        placeholder.style.color = '#ffb347';
+                        placeholder.innerText = `Video yükleniyor: ${file.name}`;
+                    }
                     proVideo.currentTime = 0;
                     proMarkers = [];
                     proDrawingSegments = [];
@@ -4780,14 +4792,53 @@
                     renderDrawingSegments();
                     renderFreezeTrack();
 
-                    proVideo.onloadedmetadata = function () {
-                        document.getElementById('proPlaceholder').style.display = 'none';
+                    const finishVideoLoad = function () {
+                        if (loadToken !== proVideoLoadToken) return;
+                        if (placeholder) placeholder.style.display = 'none';
                         syncProCanvasSize();
                         document.getElementById('proDuration').innerText = formatTime(getVirtualDuration());
                         document.getElementById('proTotalTime').innerText = formatTime(getVirtualDuration());
                         updateTimelineUi();
                         showToast('Video yüklendi. Analize başlayabilirsiniz.');
                     };
+
+                    const showFinalVideoError = function () {
+                        if (loadToken !== proVideoLoadToken) return;
+                        if (placeholder) {
+                            placeholder.style.display = 'block';
+                            placeholder.style.color = '#ff4757';
+                            placeholder.innerText = 'Video açılamadı. MP4 (H.264) veya WebM video deneyin.';
+                        }
+                        showToast('Video codec formatı desteklenmiyor veya dosya bozuk.');
+                    };
+
+                    proVideo.onloadedmetadata = finishVideoLoad;
+                    proVideo.onerror = async function () {
+                        if (loadToken !== proVideoLoadToken) return;
+                        if (!window.clutchDesktop?.prepareVideoFile) {
+                            showFinalVideoError();
+                            return;
+                        }
+                        if (placeholder) {
+                            placeholder.style.display = 'block';
+                            placeholder.style.color = '#00d4ff';
+                            placeholder.innerText = 'Video uyumlu formata dönüştürülüyor...';
+                        }
+                        showToast('Video formatı dönüştürülüyor. Video uzunluğuna göre biraz sürebilir.');
+                        proVideo.onerror = showFinalVideoError;
+                        try {
+                            const converted = await window.clutchDesktop.prepareVideoFile(file);
+                            if (loadToken !== proVideoLoadToken) return;
+                            proVideo.src = converted.url;
+                            proVideo.load();
+                        } catch (error) {
+                            console.error('Video dönüştürme hatası:', error);
+                            showFinalVideoError();
+                        }
+                    };
+                    proVideo.src = proVideoObjectUrl;
+                    proVideo.load();
+                    event.target.value = '';
                 }
 
                 function setProTool(tool, btnElement) {

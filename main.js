@@ -9,6 +9,7 @@ const {
 } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const { spawn } = require("child_process");
 
 let mainWindow;
 let autoUpdater = null;
@@ -16,6 +17,7 @@ let autoUpdater = null;
 const ALLOWED_EXTERNAL_PROTOCOLS = new Set(["https:", "mailto:"]);
 const MAX_PDF_HTML_BYTES = 8 * 1024 * 1024;
 const MAX_RECOVERY_BYTES = 250 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 20 * 1024 * 1024 * 1024;
 
 function writeCrashLog(kind, error) {
   try {
@@ -60,6 +62,64 @@ function validateReportHtml(value) {
     throw new Error("PDF içeriği geçersiz veya çok büyük.");
   }
   return html;
+}
+
+function getFfmpegPath() {
+  const ffmpegPath = require("ffmpeg-static");
+  if (!ffmpegPath) throw new Error("Video donusturucu bulunamadi.");
+  return ffmpegPath.replace("app.asar", "app.asar.unpacked");
+}
+
+function transcodeVideoToMp4(inputPath, outputPath) {
+  return new Promise((resolve, reject) => {
+    const process = spawn(
+      getFfmpegPath(),
+      [
+        "-y",
+        "-i",
+        inputPath,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "160k",
+        "-movflags",
+        "+faststart",
+        outputPath,
+      ],
+      {
+        windowsHide: true,
+        stdio: ["ignore", "ignore", "pipe"],
+      },
+    );
+    let errorOutput = "";
+    process.stderr.on("data", (chunk) => {
+      errorOutput = `${errorOutput}${chunk}`.slice(-12000);
+    });
+    process.on("error", reject);
+    process.on("close", (code) => {
+      if (code === 0 && fs.existsSync(outputPath)) {
+        resolve(outputPath);
+        return;
+      }
+      reject(
+        new Error(
+          `Video donusturulemedi (kod ${code ?? "?"}). ${errorOutput.slice(-600)}`,
+        ),
+      );
+    });
+  });
 }
 
 async function saveHtmlAsPdf(event, options = {}) {
@@ -126,6 +186,27 @@ async function saveHtmlAsPdf(event, options = {}) {
 }
 
 function registerIpcHandlers() {
+  ipcMain.handle("prepare-video-file", async (event, options = {}) => {
+    requireTrustedSender(event);
+    const inputPath = path.resolve(String(options.filePath || ""));
+    const stats = fs.statSync(inputPath);
+    if (!stats.isFile() || stats.size <= 0 || stats.size > MAX_VIDEO_BYTES) {
+      throw new Error("Video dosyasi gecersiz veya cok buyuk.");
+    }
+    const outputDir = path.join(app.getPath("temp"), "clutch-video-cache");
+    fs.mkdirSync(outputDir, { recursive: true });
+    const baseName = safeFileName(
+      path.parse(options.fileName || inputPath).name,
+      "clutch-video",
+    );
+    const outputPath = path.join(
+      outputDir,
+      `${baseName}-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`,
+    );
+    await transcodeVideoToMp4(inputPath, outputPath);
+    return { filePath: outputPath };
+  });
+
   ipcMain.handle("choose-video-export-path", async (event, options = {}) => {
     requireTrustedSender(event);
     const ext =
