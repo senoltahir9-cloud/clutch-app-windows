@@ -24,7 +24,7 @@ Olusan kurulum ve portable dosyalari `dist/` klasorune yazilir.
 
 - `main` dalina her gonderimde kalite kontrolleri ve Windows build calisir.
 - `v` ile baslayan bir etiket gonderildiginde Windows dosyalari GitHub Releases alaninda yayinlanir.
-- Ornek yayin etiketi: `v1.0.0`
+- Ornek yayin etiketi: `v1.0.1`
 
 Windows build su dosyalari uretir:
 

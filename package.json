@@ -1,12 +1,12 @@
 {
   "name": "clutch-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "ClutchApp - Basketbol Antrenörleri İçin Profesyonel Dijital Ajanda",
   "main": "main.js",
   "author": "ClutchApp",
   "scripts": {
     "start": "electron .",
-    "build:web": "node tools/normalize-html.mjs && npm --prefix clutch-web run build && node tools/sync-web-build.mjs",
+    "build:web": "node tools/normalize-html.mjs && node tools/prepare-web-assets.mjs && npm --prefix clutch-web run build && node tools/sync-web-build.mjs",
     "lint": "eslint main.js preload.js clutch-web/src tools tests",
     "format:check": "prettier --check \"*.{js,json,md}\" \"clutch-web/src/**/*.{js,css}\" \"tools/**/*.{js,mjs}\" \"tests/**/*.js\"",
     "test": "node --test",
