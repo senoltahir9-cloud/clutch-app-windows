@@ -6,6 +6,11 @@
   "author": "ClutchApp",
   "scripts": {
     "start": "electron .",
+    "build:web": "node tools/normalize-html.mjs && npm --prefix clutch-web run build && node tools/sync-web-build.mjs",
+    "lint": "eslint main.js preload.js clutch-web/src tools tests",
+    "format:check": "prettier --check \"*.{js,json,md}\" \"clutch-web/src/**/*.{js,css}\" \"tools/**/*.{js,mjs}\" \"tests/**/*.js\"",
+    "test": "node --test",
+    "check": "npm run lint && npm run format:check && npm test && npm audit --audit-level=high",
     "dist:win": "electron-builder --win --x64",
     "dist:mac": "electron-builder --mac dmg --x64 --arm64",
     "dist:mac:x64": "electron-builder --mac dmg --x64",
@@ -20,6 +25,8 @@
     },
     "files": [
       "main.js",
+      "preload.js",
+      "security-runtime.js",
       "index.html",
       "logo.png",
       "favicon.svg",
@@ -36,11 +43,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "logo.png",
@@ -59,7 +70,10 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ],
       "icon": "logo.png",
@@ -68,14 +82,33 @@
     "dmg": {
       "title": "ClutchApp Kurulum",
       "contents": [
-        { "x": 130, "y": 220 },
-        { "x": 410, "y": 220, "type": "link", "path": "/Applications" }
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
       ]
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "senoltahir9-cloud",
+      "repo": "clutch-app-windows",
+      "releaseType": "release"
     }
   },
-  "dependencies": {},
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^26.0.0"
+    "electron": "^42.4.0",
+    "electron-builder": "^26.0.0",
+    "eslint": "^9.28.0",
+    "globals": "^16.2.0",
+    "prettier": "^3.5.3"
   }
 }

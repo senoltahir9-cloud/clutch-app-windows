@@ -9,7 +9,9 @@ dist/
 Thumbs.db
 ClutchApp-Windows/
 ClutchApp-Setup/
-clutch-web/
+clutch-web/node_modules/
+clutch-web/dist/
+clutch-web/assets/
 clutch-website/
 test-block.js
 test-block2.js
@@ -20,7 +22,10 @@ fix.js
 fix-html.js
 fix-html2.js
 fix-and-build.js
-{const
 Yeni*
 *.lnk
 auth_replace.ps1
+seed-user-data/
+.recovery/
+coverage/
+crash-reports/
